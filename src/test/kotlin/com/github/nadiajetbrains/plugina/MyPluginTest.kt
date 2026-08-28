@@ -1,39 +1,33 @@
 package com.github.nadiajetbrains.plugina
 
-import com.intellij.ide.highlighter.XmlFileType
-import com.intellij.openapi.components.service
-import com.intellij.psi.xml.XmlFile
-import com.intellij.testFramework.TestDataPath
+import com.github.nadiajetbrains.plugina.actions.ShowErrorAction
+import com.intellij.openapi.actionSystem.ActionManager
+import com.intellij.testFramework.LoggedErrorProcessor
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import com.intellij.util.PsiErrorElementUtil
-import com.github.nadiajetbrains.plugina.services.MyProjectService
 
-@TestDataPath("\$CONTENT_ROOT/src/test/testData")
 class MyPluginTest : BasePlatformTestCase() {
 
-    fun testXMLFile() {
-        val psiFile = myFixture.configureByText(XmlFileType.INSTANCE, "<foo>bar</foo>")
-        val xmlFile = assertInstanceOf(psiFile, XmlFile::class.java)
+    fun testShowErrorActionRegistered() {
+        val action = ActionManager.getInstance().getAction("com.github.nadiajetbrains.plugina.actions.ShowErrorAction")
+        assertNotNull(action)
+        assertEquals("Show error", action.templatePresentation.text)
+    }
 
-        assertFalse(PsiErrorElementUtil.hasErrors(project, xmlFile.virtualFile))
+    fun testShowErrorActionExecution() {
+        val action = ActionManager.getInstance().getAction("com.github.nadiajetbrains.plugina.actions.ShowErrorAction") as ShowErrorAction
+        val event = TestActionEvent.createTestEvent(action)
 
-        assertNotNull(xmlFile.rootTag)
-
-        xmlFile.rootTag?.let {
-            assertEquals("foo", it.name)
-            assertEquals("bar", it.value.text)
+        var errorLogged = false
+        LoggedErrorProcessor.executeWith<Throwable>(object : LoggedErrorProcessor() {
+            override fun processError(category: String, message: String, details: Array<out String>, t: Throwable?): Set<Action> {
+                errorLogged = true
+                return Action.NONE
+            }
+        }) {
+            action.actionPerformed(event)
         }
+
+        assertTrue("Expected error to be logged", errorLogged)
     }
-
-    fun testRename() {
-        myFixture.testRename("foo.xml", "foo_after.xml", "a2")
-    }
-
-    fun testProjectService() {
-        val projectService = project.service<MyProjectService>()
-
-        assertNotSame(projectService.getRandomNumber(), projectService.getRandomNumber())
-    }
-
-    override fun getTestDataPath() = "src/test/testData/rename"
 }
